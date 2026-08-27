@@ -1,0 +1,92 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FieldPro — Exclusividade na confirmação de vaga",
+    "description": "Endpoint que garante exclusividade na confirmação de uma vaga sob concorrência, via UPDATE condicional no Postgres.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Servidor local" }
+  ],
+  "paths": {
+    "/vagas/{id}/aceitar": {
+      "post": {
+        "summary": "Confirma a vaga para um operador",
+        "description": "Tenta confirmar a vaga `id` para o `operador_id` informado. Só o primeiro pedido a chegar enquanto a vaga está `aberta` é aceito; os demais recebem 409. Um reenvio do próprio vencedor (retry de rede) também recebe sucesso, não 409.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id (UUID) da vaga",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operador_id"],
+                "properties": {
+                  "operador_id": {
+                    "type": "string",
+                    "description": "Identificador do operador que está aceitando a vaga",
+                    "example": "operador-1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vaga confirmada para esse operador (venceu a concorrência agora, ou é retry do próprio vencedor)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "vaga_id": { "type": "string", "format": "uuid" },
+                    "operador_id": { "type": "string" },
+                    "status": { "type": "string", "example": "confirmada" }
+                  }
+                },
+                "example": {
+                  "vaga_id": "b7f2c3d4-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                  "operador_id": "operador-1",
+                  "status": "confirmada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "operador_id ausente ou inválido no corpo da requisição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "error": { "type": "string" } }
+                },
+                "example": { "error": "operador_id é obrigatório" }
+              }
+            }
+          },
+          "409": {
+            "description": "A vaga já foi confirmada por outro operador, ou não existe/não está aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "error": { "type": "string" } }
+                },
+                "example": { "error": "Vaga já foi confirmada por outro operador" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
